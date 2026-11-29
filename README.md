@@ -13,7 +13,7 @@ The [Beacon macros](https://github.com/Slimohan/klipper-beacon-macros) on a tool
 You need a VRTX that has `VRTX_USER_AFTER_T` (VRTX pull request 41; `git pull` in `~/VRTX` once it is merged), the Beacon macros with `beacon_print.cfg` and, if you want the expansion offset to follow every temperature change, `beacon_heater_hooks.cfg`.
 
 ```
-cd ~/printer_PICOTRAIN_data/config
+cd ~/printer_YOUR_PRINTER_NAME_data/config
 git clone https://github.com/Slimohan/VRTX-Beacon.git vrtx_beacon
 ```
 
