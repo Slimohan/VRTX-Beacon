@@ -77,6 +77,7 @@ def state(tool=0, status="ready", **over):
     p["gcode_macro _VRTX_BEACON_STATE"] = d(armed=0)
     p["gcode_macro _VRTX_SETTINGS"] = d(reference_tool=0)
     p["gcode_macro _BEACON_SETTINGS"] = d()
+    p["gcode_macro START_PRINT"] = d()
     p["gcode_macro _BEACON_UPDATE_NOZZLE_TEMP_OFFSET"] = d()
     for k, v in over.items():
         p[k] = v
@@ -197,12 +198,12 @@ def main():
     # --- check ---------------------------------------------------------------------
     def cfg(**over):
         c = {
-            "gcode_macro _vrtx_t_done": d(gcode="... VRTX_USER_AFTER_T T=1"),
-            "gcode_macro _user_start_print_before_homing": d(gcode="_VRTX_BEACON_START_CHECK"),
-            "gcode_macro _user_start_print_after_heating_bed": d(gcode="_VRTX_BEACON_REFERENCE"),
-            "gcode_macro _user_start_print_park": d(gcode="_VRTX_BEACON_MOUNT"),
-            "gcode_macro vrtx_user_after_t": d(gcode="_VRTX_BEACON_USE"),
-            "gcode_macro m109": d(gcode=""),
+            "gcode_macro _VRTX_T_DONE": d(gcode="... VRTX_USER_AFTER_T T=1"),
+            "gcode_macro _USER_START_PRINT_BEFORE_HOMING": d(gcode="_VRTX_BEACON_START_CHECK"),
+            "gcode_macro _USER_START_PRINT_AFTER_HEATING_BED": d(gcode="_VRTX_BEACON_REFERENCE"),
+            "gcode_macro _USER_START_PRINT_PARK": d(gcode="_VRTX_BEACON_MOUNT"),
+            "gcode_macro VRTX_USER_AFTER_T": d(gcode="_VRTX_BEACON_USE"),
+            "gcode_macro M109": d(gcode=""),
         }
         c.update(over)
         return c
@@ -217,10 +218,11 @@ def main():
         return lines
 
     echo = chk(cfg())
+    check("CHECK: heater hooks seen", any("heater hooks of the Beacon macros are loaded" in e for e in echo), echo)
     check("CHECK: everything wired is all good", any("all good" in e for e in echo) and not any("FAIL" in e for e in echo), echo)
-    echo = chk(cfg(**{"gcode_macro _user_start_print_park": d(gcode="G4 P1")}))
+    echo = chk(cfg(**{"gcode_macro _USER_START_PRINT_PARK": d(gcode="G4 P1")}))
     check("CHECK: a slot replaced by something else is reported", any("FAIL" in e and "_user_start_print_park" in e for e in echo), echo)
-    echo = chk(cfg(**{"gcode_macro _vrtx_t_done": d(gcode="nothing")}))
+    echo = chk(cfg(**{"gcode_macro _VRTX_T_DONE": d(gcode="nothing")}))
     check("CHECK: a VRTX without the hook is reported", any("does not call VRTX_USER_AFTER_T" in e for e in echo), echo)
 
     print("\n%d failed" % len(FAILED) if FAILED else "\nall checks passed")
