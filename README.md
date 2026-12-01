@@ -29,7 +29,7 @@ In `printer.cfg`, this file goes **last**, after the Beacon macros and after VRT
 
 Restart, then run `VRTX_BEACON_CHECK`. It moves nothing and tells you what is not wired.
 
-It redefines `_USER_START_PRINT_BEFORE_HOMING`, `_USER_START_PRINT_AFTER_HEATING_BED`, `_USER_START_PRINT_PARK` and `VRTX_USER_AFTER_T`. If you had your own steps in those, put them in `_VRTX_BEACON_USER_BEFORE_HOMING`, `_VRTX_BEACON_USER_AFTER_HEATING_BED`, `_VRTX_BEACON_USER_PARK` or `_VRTX_BEACON_USER_AFTER_T` (empty macros, redefine them in your own config after the include). They get the same parameters.
+It redefines `_USER_START_PRINT_BEFORE_HOMING`, `_USER_START_PRINT_AFTER_HEATING_BED`, `_USER_START_PRINT_PARK`, `_USER_END_PRINT_PARK` and `VRTX_USER_AFTER_T`. If you had your own steps in those, put them in `_VRTX_BEACON_USER_BEFORE_HOMING`, `_VRTX_BEACON_USER_AFTER_HEATING_BED`, `_VRTX_BEACON_USER_PARK`, `_VRTX_BEACON_USER_END_PRINT_PARK` or `_VRTX_BEACON_USER_AFTER_T` (empty macros, redefine them in your own config after the include). They get the same parameters.
 
 ## Slicer start G-code
 
@@ -75,3 +75,9 @@ tests/klipper_check.py --klipper ~/klipper --toolchanger ~/klipper-toolchanger -
 The first needs only Jinja2, the second a Linux-host Klipper build (see VRTX's tests).
 
 GPL-3.0.
+
+## Empty carriage after every print
+
+`END_PRINT` (which `CANCEL_PRINT` also runs) puts the mounted tool back in its dock, after the filament retract and the Z lift and before the park, so the next print starts with an empty carriage. Set `variable_drop_at_end: 0` in `_VRTX_BEACON_SETTINGS` to keep the tool mounted.
+
+It never stops the end of the print: if the toolchanger is in an error state or the printer is not homed, the tool stays and the console says so; run `VRTX_DROP_TOOL` once that is fixed. A print that fails with an error ends the same way as a cancelled one, when you cancel it. An emergency stop (`M112`) runs no macros at all, so the tool stays there until you restart and run `VRTX_DROP_TOOL`. `CANCEL_PRINT` has to be the one from `beacon_cancel_print.cfg` (or another that calls `END_PRINT`).

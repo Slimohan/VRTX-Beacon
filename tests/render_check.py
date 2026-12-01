@@ -73,7 +73,8 @@ def state(tool=0, status="ready", **over):
     )
     for n in range(3):
         p["tool T%d" % n] = d(extruder="extruder" if n == 0 else "extruder%d" % n)
-    p["gcode_macro _VRTX_BEACON_SETTINGS"] = d(reference_tool=-1)
+    p["gcode_macro _VRTX_BEACON_SETTINGS"] = d(reference_tool=-1, drop_at_end=1)
+    p["toolhead"] = d(homed_axes="xyz")
     p["gcode_macro _VRTX_BEACON_STATE"] = d(armed=0)
     p["gcode_macro _VRTX_SETTINGS"] = d(reference_tool=0)
     p["gcode_macro _BEACON_SETTINGS"] = d()
@@ -185,6 +186,23 @@ def main():
     lines, _ = render("_USER_START_PRINT_PARK", state())
     check("PARK without INITIAL_TOOL mounts nothing", lines == ["_VRTX_BEACON_USER_PARK"], lines)
 
+    # --- end of print --------------------------------------------------------------
+    lines, _ = render("_USER_END_PRINT_PARK", state(tool=2))
+    check("END PARK: put the tool back, then the user slot",
+          lines == ["_VRTX_BEACON_END_DROP", "_VRTX_BEACON_USER_END_PRINT_PARK"], lines)
+    p = state(tool=2); p["gcode_macro _VRTX_BEACON_SETTINGS"].drop_at_end = 0
+    lines, _ = render("_USER_END_PRINT_PARK", p)
+    check("END PARK: drop_at_end 0 keeps the tool", lines == ["_VRTX_BEACON_USER_END_PRINT_PARK"], lines)
+    lines, _ = render("_VRTX_BEACON_END_DROP", state(tool=2))
+    check("END DROP: VRTX_DROP_TOOL with FORCE=1 (the print still counts as running)", lines == ["VRTX_DROP_TOOL FORCE=1"], lines)
+    lines, echo = render("_VRTX_BEACON_END_DROP", state(tool=-1))
+    check("END DROP: an empty carriage does nothing", all(l.startswith("RESPOND") for l in lines) and "empty" in lines[0], lines)
+    lines, echo = render("_VRTX_BEACON_END_DROP", state(tool=2, status="error"))
+    check("END DROP: a changer in error only tells, never raises", all(l.startswith("RESPOND") for l in lines) and "stays on the carriage" in lines[0], lines)
+    p = state(tool=2); p["toolhead"].homed_axes = "x"
+    lines, echo = render("_VRTX_BEACON_END_DROP", p)
+    check("END DROP: not homed only tells", all(l.startswith("RESPOND") for l in lines) and "not homed" in lines[0], lines)
+
     # --- after a tool change -------------------------------------------------------
     lines, _ = render("VRTX_USER_AFTER_T", state(tool=1), T=1)
     check("AFTER_T: point at the new tool, update the expansion offset, user slot",
@@ -202,6 +220,7 @@ def main():
             "gcode_macro _USER_START_PRINT_BEFORE_HOMING": d(gcode="_VRTX_BEACON_START_CHECK"),
             "gcode_macro _USER_START_PRINT_AFTER_HEATING_BED": d(gcode="_VRTX_BEACON_REFERENCE"),
             "gcode_macro _USER_START_PRINT_PARK": d(gcode="_VRTX_BEACON_MOUNT"),
+            "gcode_macro _USER_END_PRINT_PARK": d(gcode="_VRTX_BEACON_END_DROP"),
             "gcode_macro VRTX_USER_AFTER_T": d(gcode="_VRTX_BEACON_USE"),
             "gcode_macro M109": d(gcode=""),
         }
@@ -222,6 +241,8 @@ def main():
     check("CHECK: everything wired is all good", any("all good" in e for e in echo) and not any("FAIL" in e for e in echo), echo)
     echo = chk(cfg(**{"gcode_macro _USER_START_PRINT_PARK": d(gcode="G4 P1")}))
     check("CHECK: a slot replaced by something else is reported", any("FAIL" in e and "_user_start_print_park" in e for e in echo), echo)
+    echo = chk(cfg(**{"gcode_macro _USER_END_PRINT_PARK": d(gcode="G4 P1")}))
+    check("CHECK: a replaced END_PRINT_PARK slot is reported", any("FAIL" in e and "_user_end_print_park" in e for e in echo), echo)
     echo = chk(cfg(**{"gcode_macro _VRTX_T_DONE": d(gcode="nothing")}))
     check("CHECK: a VRTX without the hook is reported", any("does not call VRTX_USER_AFTER_T" in e for e in echo), echo)
 
